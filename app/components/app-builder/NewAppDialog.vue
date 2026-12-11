@@ -35,6 +35,7 @@
         <v-text-field
           v-model="name"
           data-test="app-builder-new-name"
+          :error-messages="nameIssue"
           :hint="kind === 'folder' ? t('newApp.nameFromFolder') : undefined"
           :label="t('newApp.name')"
           :persistent-hint="kind === 'folder'"
@@ -85,6 +86,7 @@
           v-model="prompt"
           auto-grow
           data-test="app-builder-new-prompt"
+          :error-messages="ideaIssue"
           :hint="kind === 'new' ? t('newApp.promptHint') : t('newApp.promptOptional')"
           :label="t('newApp.prompt')"
           persistent-hint
@@ -155,6 +157,7 @@
   import { useQuery } from '@pinia/colada'
   import { computed, onBeforeUnmount, ref, watch } from 'vue'
   import { splitReply } from '#shared/app-builder-planning'
+  import { appBuilderOperationSchemas, appProjectNameSchema } from '#shared/contract'
   import { useI18n } from './i18n'
   import { usePlanningActivity } from './planning-activity'
   import PlanningDialog from './PlanningDialog.vue'
@@ -270,17 +273,19 @@
     }
   }
 
-  const named = computed(() => name.value.trim().length > 0 && /[\p{L}\p{N}]/u.test(name.value))
+  const nameIssue = computed(() => name.value.trim() ? appProjectNameSchema.safeParse(name.value).error?.issues[0]?.message : undefined)
+  const ideaIssue = computed(() => appBuilderOperationSchemas.draftTurn.shape.idea.safeParse(prompt.value).error?.issues[0]?.message)
+  const named = computed(() => name.value.trim().length > 0 && nameIssue.value === undefined)
   const valid = computed(() => {
     if (agentId.value === null) {
       return false
     }
     switch (kind.value) {
       case 'new': {
-        return named.value && prompt.value.trim().length > 0
+        return named.value && prompt.value.trim().length > 0 && ideaIssue.value === undefined
       }
       case 'copy': {
-        return named.value && source.value !== null
+        return named.value && source.value !== null && ideaIssue.value === undefined
       }
       default: {
         return folder.value !== null && (name.value.trim() === '' || named.value)

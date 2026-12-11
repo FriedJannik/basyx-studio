@@ -304,7 +304,9 @@ export type ReleaseInfo = z.infer<typeof releaseInfoSchema>
 
 const projectId = z.string().min(1).max(64)
 const dataTargetId = z.string().regex(/^[\w-]+$/u).max(200).nullable()
-const prompt = z.string().trim().min(1).max(100_000)
+const projectName = z.string().trim().max(80)
+const idea = z.string().trim().max(100_000)
+const prompt = idea.min(1)
 /** A model's value, as the agent offers it. */
 const model = z.string().min(1).max(200)
 /** A requirements or plan document of the planning chat, in Markdown. */
@@ -312,7 +314,7 @@ const planningDocument = z.string().max(100_000)
 const commit = z.string().regex(/^[\da-f]{7,64}$/, 'must be a commit hash')
 
 /** A project's name: one line, and something that gives a folder name. */
-export const appProjectNameSchema = z.string().trim().min(1).max(80).regex(/^\P{Cc}*$/u, 'must be one line without control characters').refine(name => /[\p{L}\p{N}]/u.test(name), 'must contain a letter or digit')
+export const appProjectNameSchema = projectName.min(1).regex(/^\P{Cc}*$/u, 'must be one line without control characters').refine(name => /[\p{L}\p{N}]/u.test(name), 'must contain a letter or digit')
 
 /** Parameters of `POST /app-builder/{operation}`. */
 export const appBuilderOperationSchemas = {
@@ -340,8 +342,8 @@ export const appBuilderOperationSchemas = {
     conversationId,
     stage: z.enum(planningStages),
     message: z.string().max(20_000),
-    name: z.string().max(80),
-    idea: z.string().max(20_000),
+    name: projectName,
+    idea,
     requirements: planningDocument,
     plan: planningDocument,
     dataTargetId: dataTargetId.optional(),

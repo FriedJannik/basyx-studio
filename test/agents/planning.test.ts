@@ -1,9 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { splitReply } from '#shared/app-builder-planning'
+import { appBuilderOperationSchemas } from '#shared/contract'
 import { buildFromPlanPrompt, planningPrompt } from '../../server/lib/agents/planning'
 import { isReading, permissionSubject } from '../../server/lib/agents/policy'
 
 describe('App Builder planning chat (ADR 0054)', () => {
+  const firstTurn = {
+    conversationId: 'draft-id',
+    stage: 'requirements' as const,
+    message: '',
+    name: 'Shell List',
+    idea: 'List the shells',
+    requirements: '',
+    plan: '',
+  }
+
+  it('lets Codex plan the same app ideas that the create action accepts', () => {
+    const idea = 'a'.repeat(100_000)
+    const created = appBuilderOperationSchemas.createProject.parse({ name: firstTurn.name, agentId: 'codex', prompt: idea })
+    const turn = appBuilderOperationSchemas.draftTurn.parse({ ...firstTurn, idea })
+    expect(turn.idea).toBe(created.prompt)
+    expect(appBuilderOperationSchemas.draftTurn.safeParse({ ...firstTurn, idea: idea + 'a' }).success).toBe(false)
+  })
+
+  it('applies the app name length limit after trimming in both planning requests', () => {
+    const name = ` ${'a'.repeat(80)} `
+    const draft = appBuilderOperationSchemas.startDraft.parse({ agentId: 'codex', name })
+    expect(appBuilderOperationSchemas.draftTurn.parse({ ...firstTurn, name }).name).toBe(draft.name)
+  })
+
   it('splits a reply into what the chat shows and the document', () => {
     const reply = 'I added R3.\n\nShould the list refresh?\n\n````studio-requirements\n# Shell List\n\n```ts\nconst a = 1\n```\n\n1. R1 lists shells\n````\n'
     expect(splitReply(reply, 'requirements')).toEqual({
