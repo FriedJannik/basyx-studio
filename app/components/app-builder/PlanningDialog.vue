@@ -105,6 +105,17 @@
                 @click="send"
               />
             </v-sheet-composer>
+
+            <div v-if="conversationId" class="d-flex justify-end mt-2">
+              <DataAccessMenu
+                :key="conversationId"
+                :agent-name="agent"
+                :busy="writing"
+                :conversation-id="conversationId"
+                :request-target-id="dataTargetId"
+                @request="targetId => dataTargetId = targetId"
+              />
+            </div>
           </v-container>
         </div>
 
@@ -168,6 +179,7 @@
   import type { Transcript } from './transcript'
   import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
   import { planningFiles, planningStages, splitReply } from '#shared/app-builder-planning'
+  import DataAccessMenu from './DataAccessMenu.vue'
   import { useI18n } from './i18n'
   import MarkdownText from './MarkdownText.vue'
 
@@ -178,12 +190,16 @@
   const stage = defineModel<PlanningStage>('stage', { required: true })
   const requirements = defineModel<string>('requirements', { required: true })
   const plan = defineModel<string>('plan', { required: true })
-  const props = defineProps<{ transcript: Transcript, agent: string, name: string, busy: boolean, problem: unknown, writing: boolean }>()
-  const emit = defineEmits<{ send: [message: string], stop: [], next: [], create: [] }>()
+  const props = defineProps<{ transcript: Transcript, agent: string, conversationId: string | null, name: string, busy: boolean, problem: unknown, writing: boolean }>()
+  const emit = defineEmits<{ send: [message: string, dataTargetId?: string | null], stop: [], next: [], create: [] }>()
   const { t } = useI18n()
 
   const view = ref<'edit' | 'preview'>('edit')
   const draft = ref('')
+  const dataTargetId = ref<string | null>()
+  watch(() => props.conversationId, () => {
+    dataTargetId.value = undefined
+  })
   const document = computed(() => stage.value === 'plan' ? plan.value : requirements.value)
 
   type Message
@@ -223,7 +239,8 @@
     if (!text || props.writing) {
       return
     }
-    emit('send', text)
+    emit('send', text, dataTargetId.value)
+    dataTargetId.value = undefined
     draft.value = ''
   }
 

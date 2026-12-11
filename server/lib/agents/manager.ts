@@ -5,6 +5,7 @@ import type { ProjectRecord, ProjectStore } from '../app-projects/store'
 import type { TemplateFiles } from '../app-projects/template'
 import type { AgentDefinition } from './catalog'
 import type { RunCommand } from './environment'
+import type { StudioMcp } from './mcp'
 import type { PlanningTurn } from './planning'
 import type { OpenAgent } from './process'
 import { randomUUID } from 'node:crypto'
@@ -61,6 +62,7 @@ export interface AgentManagerOptions {
   previews: PreviewInstaller | null
   /** Signs and installs releases; `null` when apps are off. */
   releases: ReleaseInstaller | null
+  mcp?: StudioMcp
 }
 
 interface Discovery {
@@ -283,6 +285,7 @@ export class AgentManager {
       folder,
       model,
       readOnly: true,
+      mcp: this.#options.mcp,
       now: this.#options.now,
       open: () => {
         const current = this.#lastDiscovery ?? discovery
@@ -304,7 +307,7 @@ export class AgentManager {
   }
 
   /** One turn of a planning chat: the user's message, or the first draft of a stage. */
-  async draftTurn (conversationId: string, turn: PlanningTurn): Promise<void> {
+  async draftTurn (conversationId: string, turn: PlanningTurn, beginDataTurn?: () => void): Promise<void> {
     if (!this.#drafts.has(conversationId)) {
       throw new StudioProblem('not_found', 'The planning chat has ended. Start the new app again.')
     }
@@ -312,7 +315,7 @@ export class AgentManager {
     if (conversation.state === 'starting') {
       await conversation.start()
     }
-    await this.prompt(conversationId, planningPrompt(turn), turn.message.trim())
+    await this.prompt(conversationId, planningPrompt(turn), turn.message.trim(), beginDataTurn)
   }
 
   /** Ends a planning chat and removes its folder. */
@@ -436,12 +439,12 @@ export class AgentManager {
     return await loading
   }
 
-  async prompt (conversationId: string, text: string, shown = text): Promise<void> {
+  async prompt (conversationId: string, text: string, shown = text, beginDataTurn?: () => void): Promise<void> {
     const conversation = await this.conversation(conversationId)
     if (conversation.state === 'inactive' || conversation.state === 'failed') {
       await this.#ready(conversation.definition.id)
     }
-    await conversation.prompt(text, shown)
+    await conversation.prompt(text, shown, beginDataTurn)
   }
 
   async cancel (conversationId: string): Promise<void> {
@@ -701,6 +704,7 @@ export class AgentManager {
       projectId: project.id,
       definition,
       folder: project.folder,
+      mcp: this.#options.mcp,
       now: this.#options.now,
       open: () => {
         // Prompts to saved or stopped chats check the agent first (`#ready`), so the last discovery is current.

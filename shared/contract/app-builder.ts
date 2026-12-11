@@ -303,6 +303,7 @@ export const releaseInfoSchema = z.object({
 export type ReleaseInfo = z.infer<typeof releaseInfoSchema>
 
 const projectId = z.string().min(1).max(64)
+const dataTargetId = z.string().regex(/^[\w-]+$/u).max(200).nullable()
 const prompt = z.string().trim().min(1).max(100_000)
 /** A model's value, as the agent offers it. */
 const model = z.string().min(1).max(200)
@@ -343,6 +344,7 @@ export const appBuilderOperationSchemas = {
     idea: z.string().max(20_000),
     requirements: planningDocument,
     plan: planningDocument,
+    dataTargetId: dataTargetId.optional(),
   }),
   discardDraft: z.object({ conversationId }),
   /** An app's folder the user chose (an `app-project` grant), registered where it is (plan P5). */
@@ -357,7 +359,9 @@ export const appBuilderOperationSchemas = {
   saveProjectFile: z.object({ projectId, path: z.string().min(1).max(4000), content: z.string().max(2 * 1024 * 1024), revision: z.string().regex(/^[\da-f]{64}$/) }),
   startConversation: z.object({ projectId, agentId: agentIdSchema, model: model.optional() }),
   deleteConversation: z.object({ conversationId }),
-  sendPrompt: z.object({ conversationId, text: prompt }),
+  getDataAccess: z.object({ conversationId }),
+  setDataAccess: z.object({ conversationId, targetId: dataTargetId }),
+  sendPrompt: z.object({ conversationId, text: prompt, dataTargetId: dataTargetId.optional() }),
   cancelTurn: z.object({ conversationId }),
   answerApproval: z.object({ conversationId, approvalId: z.string().min(1).max(64), decision: approvalDecisionSchema }),
   setModel: z.object({ conversationId, value: model }),
@@ -405,6 +409,8 @@ export interface AppBuilderOperationResults {
   saveProjectFile: ProjectTextFile
   startConversation: ConversationSummary
   deleteConversation: null
+  getDataAccess: { targetId: string | null, activeTargetId: string | null }
+  setDataAccess: { targetId: string | null }
   sendPrompt: null
   cancelTurn: null
   answerApproval: null

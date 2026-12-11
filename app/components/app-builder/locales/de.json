@@ -1,4 +1,15 @@
 {
+  "data": {
+    "title": "Zugriff auf Infrastrukturdaten",
+    "details": "Erlaube {agent}, alle Infrastrukturdaten zu lesen, die du selbst in Studio lesen kannst. Der Agent und sein Modellanbieter können erhaltene Daten speichern.",
+    "infrastructure": "Infrastruktur",
+    "revoke": "Kein Zugriff",
+    "request": "Nächste Nachricht",
+    "chat": "Dieser Chat",
+    "deniedLabel": "Kein Infrastrukturzugriff",
+    "grantedLabel": "Lesezugriff auf {target}",
+    "requestLabel": "Nächste Nachricht: {target}"
+  },
   "annotations": {
     "toggle": "Element annotieren",
     "picking": "Wähle ein Element mit der Maus oder mit den Pfeiltasten und Enter. Esc bricht ab.",

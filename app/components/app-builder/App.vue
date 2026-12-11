@@ -158,6 +158,7 @@
             @remove-note="removeNote"
             @send="text => send(active!.conversation.id, text)"
             @set-permission-mode="(mode, acknowledgeRisk) => setPermissionMode(active!.conversation.id, mode, acknowledgeRisk)"
+            @set-request-target="targetId => { if (activeDraft) activeDraft.dataTargetId = targetId }"
             @set-setting="(setting, value) => setSetting(active!.conversation.id, setting, value)"
             @show-changes="commit => showChanges(active!.project.id, commit)"
             @show-files="rightPane === 'files' && filesProject?.id === active!.project.id ? rightPane = null : openFiles(active!.project)"
@@ -512,8 +513,14 @@
     }
   }
 
-  async function send (conversationId: string, text: string) {
-    await run(() => client.call('sendPrompt', { conversationId, text }))
+  async function send (conversationId: string, text: string): Promise<boolean> {
+    const draft = drafts.get(conversationId)
+    const targetId = draft?.dataTargetId
+    const sent = await succeeded(() => client.call('sendPrompt', { conversationId, text, dataTargetId: targetId }))
+    if (sent && draft?.dataTargetId === targetId && draft) {
+      draft.dataTargetId = undefined
+    }
+    return sent
   }
 
   async function submitDraft (projectId: string, conversationId: string, draft: ChatDraft) {
@@ -531,7 +538,7 @@
           return false
         }
       }
-      return await succeeded(() => client.call('sendPrompt', { conversationId, text }))
+      return await send(conversationId, text)
     })
   }
 

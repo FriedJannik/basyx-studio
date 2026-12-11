@@ -1,5 +1,6 @@
 import type { AgentSetting, AgentSettingKind, ApprovalDecision, ConversationEvent, ConversationEventEnvelope, ConversationState, ConversationSummary, PermissionMode } from '#shared/contract'
 import type { AgentDefinition } from './catalog'
+import type { StudioMcp, StudioMcpConnection } from './mcp'
 import type { PermissionSubject } from './policy'
 import type { AgentProcess } from './process'
 import type { ClientConnection, RequestPermissionRequest, RequestPermissionResponse, SessionConfigOption } from '@agentclientprotocol/sdk'
@@ -8,6 +9,7 @@ import { client, methods, PROTOCOL_VERSION } from '@agentclientprotocol/sdk'
 import { agentSettingKinds } from '#shared/contract'
 import { StudioProblem } from '../problem'
 import { effortSetting, eventsFromUpdate, mergeSetting, modelSetting, speedSetting } from './events'
+import { InfrastructureAccess, isStudioMcpPermission } from './mcp-access'
 import { chatRuleKey, decidePermission, isReading, permissionSubject, pickOption } from './policy'
 
 // One chat with one coding agent over ACP (ADR 0054): the agent process, its
@@ -58,9 +60,11 @@ export interface ConversationOptions {
    */
   readOnly?: boolean
   hooks?: ConversationHooks
+  mcp?: StudioMcp
 }
 
 export class Conversation {
+  readonly infrastructureAccess = new InfrastructureAccess()
   readonly id: string
   readonly projectId: string
   readonly definition: AgentDefinition
@@ -91,6 +95,8 @@ export class Conversation {
   /** Told to the agent with the next prompt, e.g. that the user undid its changes. */
   #notes: string[] = []
   #lastActive: number
+  readonly #mcp?: StudioMcp
+  #mcpConnection: StudioMcpConnection | null = null
   readonly #open: () => AgentProcess
   readonly #now: () => Date
   readonly #hooks: ConversationHooks
@@ -102,6 +108,7 @@ export class Conversation {
     this.folder = options.folder
     this.readOnly = options.readOnly ?? false
     this.#open = options.open
+    this.#mcp = options.mcp
     this.#now = options.now ?? (() => new Date())
     this.#hooks = options.hooks ?? {}
     this.createdAt = options.createdAt ?? this.#now()
@@ -176,7 +183,7 @@ export class Conversation {
    * Starts a saved chat's agent first. `shown` is what the chat shows of it,
    * when Studio wrapped the user's words in a longer prompt.
    */
-  async prompt (text: string, shown = text): Promise<void> {
+  async prompt (text: string, shown = text, beginDataTurn?: () => void): Promise<void> {
     if (this.#state === 'working' || this.#state === 'starting') {
       throw new StudioProblem('agent_busy', 'The agent is still working on the previous message.')
     }
@@ -184,6 +191,7 @@ export class Conversation {
       await this.start()
     }
     const { connection, sessionId } = this.#ready()
+    beginDataTurn?.()
     if (!this.#title && shown) {
       this.#title = shown.split('\n', 1)[0]!.slice(0, 80)
       this.#saveSession()
@@ -212,6 +220,7 @@ export class Conversation {
       throw new StudioProblem('agent_busy', 'No turn is running.')
     }
     const { connection, sessionId } = this.#ready()
+    this.infrastructureAccess.endTurn()
     this.#cancelApprovals()
     await connection.agent.notify(methods.agent.session.cancel, { sessionId })
   }
@@ -384,6 +393,7 @@ export class Conversation {
       }
       this.#connection = null
       this.#process = null
+      this.#closeMcp()
       if (this.#state === 'closed' || this.#state === 'inactive') {
         return
       }
@@ -400,6 +410,12 @@ export class Conversation {
       if (this.#process !== agentProcess) {
         return
       }
+      const mcp = await this.#mcp?.connect(this.id, this.infrastructureAccess)
+      if (this.#process !== agentProcess) {
+        mcp?.close()
+        return
+      }
+      this.#mcpConnection = mcp ?? null
       const session = await this.#openSession(connection, init.agentCapabilities?.loadSession === true)
       if (this.#process !== agentProcess) {
         return
@@ -445,7 +461,7 @@ export class Conversation {
     if (this.#sessionId && canLoad) {
       this.#replaying = true
       try {
-        const loaded = await connection.agent.request(methods.agent.session.load, { sessionId: this.#sessionId, cwd: this.folder, mcpServers: [] })
+        const loaded = await connection.agent.request(methods.agent.session.load, { sessionId: this.#sessionId, cwd: this.folder, mcpServers: this.#mcpConnection ? [this.#mcpConnection.config] : [] })
         return { sessionId: this.#sessionId, ...loaded }
       } catch (error) {
         if (this.#connection !== connection) {
@@ -458,7 +474,7 @@ export class Conversation {
     } else if (this.#sessionId) {
       this.#emit({ type: 'notice', text: `${this.definition.name} cannot continue earlier sessions, so it starts a new one in the same folder. It does not remember this chat.` })
     }
-    return await connection.agent.request(methods.agent.session.new, { cwd: this.folder, mcpServers: [] })
+    return await connection.agent.request(methods.agent.session.new, { cwd: this.folder, mcpServers: this.#mcpConnection ? [this.#mcpConnection.config] : [] })
   }
 
   /**
@@ -506,7 +522,14 @@ export class Conversation {
     return wanted && this.#agentModes.includes(wanted) ? wanted : null
   }
 
+  #closeMcp (): void {
+    this.infrastructureAccess.endTurn()
+    this.#mcpConnection?.close()
+    this.#mcpConnection = null
+  }
+
   #stopProcess (): void {
+    this.#closeMcp()
     const agentProcess = this.#process
     this.#process = null
     this.#connection?.close()
@@ -525,6 +548,15 @@ export class Conversation {
   }
 
   #requestPermission (params: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse> {
+    const mcp = this.#mcpConnection
+    if (mcp && this.definition.id === 'claude' && isStudioMcpPermission(params.toolCall._meta, mcp.config.name)) {
+      // The MCP handler checks each read against Studio's grant. Its discovery
+      // and documentation tools are also usable by the planning chat.
+      const optionId = pickOption(params.options, true)
+      if (optionId) {
+        return Promise.resolve({ outcome: { outcome: 'selected', optionId } })
+      }
+    }
     const subject = permissionSubject(params.toolCall, this.folder)
     if (this.readOnly) {
       const optionId = pickOption(params.options, isReading(subject, this.folder))
@@ -573,6 +605,7 @@ export class Conversation {
     if (this.#state !== 'working' || this.#connection !== connection) {
       return
     }
+    this.infrastructureAccess.endTurn()
     this.#cancelApprovals()
     this.#emit({ type: 'turnEnded', stopReason })
     try {

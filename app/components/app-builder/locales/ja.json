@@ -1,4 +1,15 @@
 {
+  "data": {
+    "title": "インフラストラクチャのデータへのアクセス",
+    "details": "{agent} に、Studio で閲覧できるすべてのインフラストラクチャデータの読み取りを許可します。エージェントとモデル提供元は受け取ったデータを保持することがあります。",
+    "infrastructure": "インフラストラクチャ",
+    "revoke": "アクセスなし",
+    "request": "次のメッセージ",
+    "chat": "このチャット",
+    "deniedLabel": "インフラストラクチャへのアクセスは無効",
+    "grantedLabel": "{target} の読み取りアクセス",
+    "requestLabel": "次のメッセージ: {target}"
+  },
   "annotations": {
     "toggle": "要素に注釈を追加",
     "picking": "要素をクリックするか、矢印キーで選んで Enter キーを押します。Esc キーでキャンセルします。",

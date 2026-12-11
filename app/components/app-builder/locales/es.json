@@ -1,4 +1,15 @@
 {
+  "data": {
+    "title": "Acceso a los datos de infraestructura",
+    "details": "Permite que {agent} lea todos los datos de infraestructura que puedes consultar en Studio. El agente y su proveedor de modelos pueden conservar los datos recibidos.",
+    "infrastructure": "Infraestructura",
+    "revoke": "Sin acceso",
+    "request": "Próximo mensaje",
+    "chat": "Este chat",
+    "deniedLabel": "Acceso a infraestructura desactivado",
+    "grantedLabel": "Acceso de lectura a {target}",
+    "requestLabel": "Próximo mensaje: {target}"
+  },
   "annotations": {
     "toggle": "Anotar elemento",
     "picking": "Selecciona un elemento con el ratón o con las flechas y Entrar. Pulsa Esc para cancelar.",

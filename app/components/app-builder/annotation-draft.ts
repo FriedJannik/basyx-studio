@@ -18,6 +18,7 @@ export interface ChatDraft {
   text: string
   notes: PreviewAnnotation[]
   sending: boolean
+  dataTargetId?: string | null
 }
 
 export const maxAnnotationLength = 2000

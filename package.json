@@ -48,6 +48,7 @@
     "@agentclientprotocol/sdk": "2.13.0",
     "@electric-sql/pglite": "^0.6.1",
     "@mdi/font": "7.4.47",
+    "@modelcontextprotocol/sdk": "1.32.1",
     "@nuxtjs/i18n": "^10.8.0",
     "@pinia/colada": "2.0.1",
     "@pinia/colada-nuxt": "1.2.1",

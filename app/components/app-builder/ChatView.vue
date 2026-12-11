@@ -227,6 +227,14 @@
 
       <!-- Under the prompt box, as in the coding agents' apps: the model, how freely the agent works, and its context. -->
       <div class="d-flex align-center justify-end mt-2 pe-4">
+        <DataAccessMenu
+          :agent-name="agentName"
+          :busy="busy || draft.sending"
+          :conversation-id="conversation.id"
+          :request-target-id="draft.dataTargetId"
+          @request="targetId => emit('set-request-target', targetId)"
+        />
+
         <ModelMenu
           v-if="transcript.model"
           :disabled="transcript.state !== 'idle' && transcript.state !== 'inactive'"
@@ -268,6 +276,7 @@
   import ApprovalCard from './ApprovalCard.vue'
   import BuildItem from './BuildItem.vue'
   import CheckpointItem from './CheckpointItem.vue'
+  import DataAccessMenu from './DataAccessMenu.vue'
   import { useI18n } from './i18n'
   import MarkdownText from './MarkdownText.vue'
   import ModelMenu from './ModelMenu.vue'
@@ -290,6 +299,7 @@
   const emit = defineEmits<{
     'send': [text: string]
     'submit': []
+    'set-request-target': [targetId: string | null | undefined]
     'draft-text': [text: string]
     'edit-note': [id: string, text: string]
     'remove-note': [id: string]

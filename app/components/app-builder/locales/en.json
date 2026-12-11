@@ -1,4 +1,15 @@
 {
+  "data": {
+    "title": "Infrastructure data access",
+    "details": "Allow {agent} to read all infrastructure data that you can read in Studio. The agent and its model provider may retain the data they receive.",
+    "infrastructure": "Infrastructure",
+    "revoke": "No access",
+    "request": "Next message",
+    "chat": "This chat",
+    "deniedLabel": "Infrastructure access off",
+    "grantedLabel": "Read access to {target}",
+    "requestLabel": "Next message: {target}"
+  },
   "annotations": {
     "toggle": "Annotate element",
     "picking": "Select an element, or use the arrow keys and Enter. Esc cancels.",

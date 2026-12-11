@@ -1,4 +1,15 @@
 {
+  "data": {
+    "title": "基础设施数据访问",
+    "details": "允许 {agent} 读取你在 Studio 中有权读取的所有基础设施数据。代理及其模型提供商可能保留收到的数据。",
+    "infrastructure": "基础设施",
+    "revoke": "无访问权限",
+    "request": "下一条消息",
+    "chat": "此聊天",
+    "deniedLabel": "基础设施访问已关闭",
+    "grantedLabel": "读取 {target}",
+    "requestLabel": "下一条消息：{target}"
+  },
   "annotations": {
     "toggle": "标注元素",
     "picking": "点击元素，或用方向键移动后按 Enter 选择。按 Esc 取消。",

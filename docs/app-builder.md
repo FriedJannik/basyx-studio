@@ -47,8 +47,9 @@ something, choose *Check again*.
    - *Create app* saves both in the app's `docs` folder (`requirements.md`,
      `plan.md`), and the agent builds the app from them.
 
-   While planning, the agent only reads Studio's app template; it changes no
-   files and runs no commands.
+   While planning, the agent uses Studio's app template and SDK reference.
+   You can share infrastructure data using the chat's read access control.
+   The planning agent changes no files and runs no commands.
 
 New apps and copies go to `Documents/BaSyx Studio/Apps/<name>`. Each folder
 is a git repository.
@@ -160,3 +161,22 @@ An app signed with a key can only be updated with the same key.
   always stays.
 - If Studio restarts while an agent works, its turn stops; send a message to
   go on.
+
+## SDK help and infrastructure data
+
+The Studio MCP gives the agent the SDK and App Kit reference, examples,
+and manifest checks in planning and build chats. It can use the SDK test
+transport and synthetic fixtures without access to an infrastructure.
+
+Use **Infrastructure access off** below the prompt to select an infrastructure.
+Choose **Next message** to share it while the next message runs, or **This
+chat** to share it on later messages in the same chat. The agent can read
+the same data you can read in that infrastructure, including values,
+attachments and history where available. To stop sharing, choose **No access**.
+A Studio restart clears chat grants. Changing the preview target leaves the
+chosen data scope in place.
+
+The MCP offers read operations only. The agent or its model provider may
+retain data it already received, including in its chat history or in app
+files it created. Studio keeps infrastructure credentials on the Studio
+side of the connection and audits consent and data reads.

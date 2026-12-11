@@ -158,6 +158,9 @@ export default defineNuxtConfig({
     },
     serverAssets: [
       { baseName: 'migrations', dir: './database/migrations' },
+      { baseName: 'studio-sdk-docs', dir: '../packages/studio-sdk', pattern: 'README.md' },
+      { baseName: 'studio-app-kit-docs', dir: '../packages/studio-app-kit', pattern: 'README.md' },
+      { baseName: 'studio-http-api', dir: '../docs/api', pattern: 'openapi.yaml' },
       // Apps shipped with Studio (ADR 0023), packaged by `pnpm apps:bundle`.
       { baseName: 'bundled-apps', dir: './bundled-apps' },
       // The App Builder's template for new projects (ADR 0054).

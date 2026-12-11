@@ -135,13 +135,14 @@
     v-model:stage="stage"
     :agent="selectedAgent?.name ?? ''"
     :busy="busy"
+    :conversation-id="draftId"
     :name="name"
     :problem="problem ?? error"
     :transcript="transcript"
     :writing="writing"
     @create="create"
     @next="continueToPlan"
-    @send="message => turn(stage, message)"
+    @send="(message, dataTargetId) => turn(stage, message, dataTargetId)"
     @stop="stop"
   />
 
@@ -337,13 +338,13 @@
     return draft.id
   }
 
-  async function turn (stage: PlanningStage, message: string) {
+  async function turn (stage: PlanningStage, message: string, dataTargetId?: string | null) {
     turnStage = stage
     problem.value = null
     try {
       await request(async () => {
         const conversationId = await ensureDraft()
-        await client.call('draftTurn', { conversationId, stage, message, name: name.value, idea: prompt.value, requirements: requirements.value, plan: plan.value })
+        await client.call('draftTurn', { conversationId, dataTargetId, stage, message, name: name.value, idea: prompt.value, requirements: requirements.value, plan: plan.value })
       })
     } catch (error) {
       problem.value = error

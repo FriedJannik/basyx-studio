@@ -38,6 +38,7 @@ import { WorkspaceManager } from '../lib/workspaces/manager'
 import { loadAppTemplate, loadBundledAppSources } from '../nitro/app-template'
 import { loadBundledApps } from '../nitro/bundled-apps'
 import { loadMigrationsFromAssets } from '../nitro/migration-assets'
+import { createStudioMcp } from '../nitro/studio-mcp'
 import { previewInstaller, releaseInstaller } from './app-builder'
 
 export interface StudioRuntime extends StudioDeps {
@@ -207,6 +208,8 @@ async function initialize (): Promise<StudioRuntime> {
           },
         })
       : null
+    const version = String(runtimeConfig.version ?? '0.0.0')
+    const mcp = config.appBuilder ? createStudioMcp(deps, version) : null
     const agents = config.appBuilder
       ? new AgentManager({
           projectsDir: config.appBuilder.projectsDir ?? defaultProjectsDir(),
@@ -214,7 +217,8 @@ async function initialize (): Promise<StudioRuntime> {
           template: loadAppTemplate,
           bundledSources: loadBundledAppSources,
           takeFolder: handle => fileGrants.take(handle, 'app-project'),
-          studioVersion: String(runtimeConfig.version ?? '0.0.0'),
+          studioVersion: version,
+          mcp: mcp ?? undefined,
           previews: previewInstaller({ ...deps, backends }, 'app-builder'),
           releases: releaseInstaller({ ...deps, backends, fileGrants }),
           // The adapters are started as scripts, never imported; Nitro's file
@@ -239,6 +243,7 @@ async function initialize (): Promise<StudioRuntime> {
       agents,
       close: async () => {
         await agents?.dispose()
+        mcp?.close()
         backends?.dispose()
         await containers?.dispose()
         workspaces?.dispose()

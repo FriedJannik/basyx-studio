@@ -1,4 +1,5 @@
 import type { AppBuilderOperation, AppBuilderOperationResults } from '#shared/contract'
+import type { Conversation } from '../lib/agents/conversation'
 import type { AgentManager } from '../lib/agents/manager'
 import type { PreviewInstaller } from '../lib/app-projects/previews'
 import type { ReleaseInstaller } from '../lib/app-projects/release'
@@ -15,6 +16,8 @@ import { installationConnections } from '../lib/apps/connections'
 import { contributionsFor } from '../lib/apps/contributions'
 import { readAppPackage } from '../lib/apps/package'
 import { describeInstallation, findPreviewApp, inspectAppPackage, installApp, installPreviewApp, listInstallations, removeInstallation } from '../lib/apps/store'
+import { recordAudit } from '../lib/audit'
+import { getInfrastructure } from '../lib/infrastructures'
 import { StudioProblem } from '../lib/problem'
 
 /** The validated parameters of an operation, with their defaults applied. */
@@ -24,6 +27,7 @@ type Params<O extends AppBuilderOperation> = z.output<(typeof appBuilderOperatio
 export interface AppBuilderCall {
   actor: Actor
   requestId: string
+  studio: StudioDeps
 }
 
 function requireAdmin (call: AppBuilderCall): void {
@@ -34,14 +38,32 @@ function requireAdmin (call: AppBuilderCall): void {
 
 type Handler<O extends AppBuilderOperation> = (params: Params<O>, agents: AgentManager, call: AppBuilderCall) => Promise<AppBuilderOperationResults[O]> | AppBuilderOperationResults[O]
 
+/** Bind consent to this turn before asynchronous validation or agent startup. */
+async function prepareDataTurn (conversation: Conversation, dataTargetId: string | null | undefined, { actor, studio, requestId }: AppBuilderCall) {
+  const chatGrant = conversation.infrastructureAccess.chatGrant
+  const grant = dataTargetId === undefined
+    ? (chatGrant?.actor.sessionId === actor.sessionId && chatGrant.actor.subject === actor.subject ? chatGrant : null)
+    : (dataTargetId === null ? null : { actor, targetId: dataTargetId })
+  const begin = conversation.infrastructureAccess.prepareTurn(grant)
+  if (dataTargetId) {
+    await getInfrastructure(studio, dataTargetId)
+    await recordAudit(studio, {
+      action: 'agent.data.grant', outcome: 'success', requestId, actorSubject: actor.subject, targetId: dataTargetId,
+      details: { conversationId: conversation.id, scope: 'request' },
+    })
+  }
+  return begin
+}
+
 /** One handler per App Builder operation; adding an operation without one does not compile. */
 const handlers: { [O in AppBuilderOperation]: Handler<O> } = {
   getStatus: ({ refresh }, agents) => agents.status(refresh),
   listProjects: (_, agents) => agents.projects(),
   createProject: ({ name, agentId, model, prompt, source, planning, previewTargetId }, agents) => agents.createProject(name, agentId, prompt ?? null, source ?? null, model ?? null, planning ? { ...planning, draftId: planning.draftId ?? null } : null, previewTargetId ?? null),
   startDraft: ({ agentId, model, name }, agents) => agents.startDraft(agentId, model ?? null, name ?? null),
-  draftTurn: async ({ conversationId, ...turn }, agents) => {
-    await agents.draftTurn(conversationId, turn)
+  draftTurn: async ({ conversationId, dataTargetId, ...turn }, agents, call) => {
+    const conversation = await agents.conversation(conversationId)
+    await agents.draftTurn(conversationId, turn, await prepareDataTurn(conversation, dataTargetId, call))
     return null
   },
   discardDraft: async ({ conversationId }, agents) => {
@@ -67,8 +89,49 @@ const handlers: { [O in AppBuilderOperation]: Handler<O> } = {
     await agents.deleteConversation(conversationId)
     return null
   },
-  sendPrompt: async ({ conversationId, text }, agents) => {
-    await agents.prompt(conversationId, text)
+  getDataAccess: async ({ conversationId }, agents, { actor }) => {
+    const access = (await agents.conversation(conversationId)).infrastructureAccess
+    const grant = access.chatGrant
+    return {
+      targetId: grant?.actor.sessionId === actor.sessionId && grant.actor.subject === actor.subject ? grant.targetId : null,
+      activeTargetId: access.targetId,
+    }
+  },
+  setDataAccess: async ({ conversationId, targetId }, agents, { actor, studio, requestId }) => {
+    const conversation = await agents.conversation(conversationId)
+    const access = conversation.infrastructureAccess
+    const revision = access.revision
+    const previous = access.chatGrant
+    if (targetId !== null) {
+      await getInfrastructure(studio, targetId)
+      if (access.revision !== revision || ['working', 'starting', 'closed'].includes(conversation.state)) {
+        throw new StudioProblem('forbidden', 'Data access can only be granted between App Builder requests.')
+      }
+    }
+    access.setChatGrant(targetId === null ? null : { actor, targetId })
+    try {
+      await recordAudit(studio, {
+        action: targetId ? 'agent.data.grant' : 'agent.data.revoke',
+        outcome: 'success',
+        requestId,
+        actorSubject: actor.subject,
+        targetId: targetId ?? previous?.targetId,
+        details: { conversationId, scope: 'chat' },
+      })
+    } catch (error) {
+      if (targetId !== null && access.revision === revision + 1) {
+        access.setChatGrant(null)
+      }
+      throw error
+    }
+    return { targetId }
+  },
+  sendPrompt: async ({ conversationId, text, dataTargetId }, agents, call) => {
+    const conversation = await agents.conversation(conversationId)
+    if (conversation.readOnly) {
+      throw new StudioProblem('forbidden', 'Use the planning chat to send planning messages.')
+    }
+    await agents.prompt(conversationId, text, text, await prepareDataTurn(conversation, dataTargetId, call))
     return null
   },
   cancelTurn: async ({ conversationId }, agents) => {
@@ -119,9 +182,9 @@ export function requireAgents (studio: StudioRuntime): AgentManager {
 }
 
 /** Runs an App Builder operation whose parameters were validated with its schema. */
-export async function performAppBuilderOperation<O extends AppBuilderOperation> (studio: StudioRuntime, operation: O, params: Params<O>, call: AppBuilderCall): Promise<AppBuilderOperationResults[O]> {
+export async function performAppBuilderOperation<O extends AppBuilderOperation> (studio: StudioRuntime, operation: O, params: Params<O>, call: Omit<AppBuilderCall, 'studio'>): Promise<AppBuilderOperationResults[O]> {
   const handler = handlers[operation] as Handler<O>
-  return await handler(params, requireAgents(studio), call)
+  return await handler(params, requireAgents(studio), { ...call, studio })
 }
 
 /**

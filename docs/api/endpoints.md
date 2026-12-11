@@ -339,7 +339,8 @@ current target.
 | `removeProject`, `openFolder` | Removes a project from Studio, with `deleteFolder: true` also its folder; opens the folder in the file manager |
 | `listProjectFiles`, `readProjectFile`, `saveProjectFile` | Browses a registered project's folders by relative `path`, opens a UTF-8 text file (up to 2 MiB), and saves `content` with the opened file's `revision` (SHA-256). Saves fail with `revision_conflict` after another edit and `agent_busy` while the agent works. Git internals, dependencies, path traversal and symbolic links cannot be opened |
 | `startConversation`, `deleteConversation` | A new chat in a project's folder with one agent (and `model`, as `createProject`); deletes a chat and its history (the files stay) |
-| `sendPrompt`, `cancelTurn` | Starts a turn (and a saved chat's agent, resuming its session), or stops it; the turn's progress arrives as events |
+| `sendPrompt`, `cancelTurn` | Starts or cancels an agent turn. An optional `dataTargetId` selects the infrastructure to read for that turn. |
+| `getDataAccess`, `setDataAccess` | Reads the active and chat-level MCP grants, or changes the chat grant. A null target revokes access. |
 | `answerApproval` | `allowOnce`, `allowInChat` or `deny` for a permission request that Studio's policy did not answer |
 | `setModel` | Switches the agent's model, where it offers a choice |
 | `setSetting` | Sets the agent's `model`, `effort` (ACP config category `thought_level`) or `speed` (Claude's fast mode, `on`/`off`) to one of the values it offers; a stopped agent takes it when it starts. A chat's `state` events carry all three, and `usage` events report the context window's `used` and `size` in tokens |

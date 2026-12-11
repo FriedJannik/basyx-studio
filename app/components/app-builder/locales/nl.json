@@ -1,4 +1,15 @@
 {
+  "data": {
+    "title": "Toegang tot infrastructuurgegevens",
+    "details": "Sta {agent} toe alle infrastructuurgegevens te lezen die je in Studio kunt inzien. De agent en de modelprovider kunnen ontvangen gegevens bewaren.",
+    "infrastructure": "Infrastructuur",
+    "revoke": "Geen toegang",
+    "request": "Volgend bericht",
+    "chat": "Deze chat",
+    "deniedLabel": "Infrastructuurtoegang uit",
+    "grantedLabel": "Leestoegang tot {target}",
+    "requestLabel": "Volgend bericht: {target}"
+  },
   "annotations": {
     "toggle": "Element annoteren",
     "picking": "Selecteer een element met de muis of met de pijltjestoetsen en Enter. Druk op Esc om te annuleren.",
